@@ -5,7 +5,7 @@ like Claude Code, but provider-free, local-first, and a single native binary.
 
 ## Project history
 
-Takumi started as a college major project on **15 October 2026**.
+Takumi started as Piyush Garg's personal project on **15 October 2026**. It moved to the Ekido organisation on 31 December 2026, and Ekido now owns it.
 The goal was to build a local-first coding agent in Go that could work with
 multiple model providers from a single terminal application.
 
@@ -34,7 +34,7 @@ the project notes. The implementation details are in the design and November res
 Build Takumi from source with Go 1.25.3 or later.
 
 ```bash
-git clone https://github.com/piyushgargog/takumi.git
+git clone https://github.com/ekido-ai/takumi.git
 cd takumi
 go build -o takumi ./cmd/takumi
 ```
