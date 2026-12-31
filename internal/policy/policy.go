@@ -1,6 +1,5 @@
 // Package policy implements Takumi's approval engine: per-tool,
 // per-command decisions (allow / prompt / deny) driven by mode and rules.
-// Inspired by Codex's execpolicy crate and Goose's permission store.
 package policy
 
 import (
@@ -113,9 +112,6 @@ func CatastrophicRmTarget(cmd string) string {
 // isUnresolvableRmTarget reports whether an rm target could resolve to a
 // catastrophic location: /, /*, ~, $HOME, or a shell variable that — if
 // unset or empty — turns "rm -rf $X" into "rm -rf /".
-// (Ported from Claude Code's dangerous-rm guard: it blocks removals whose
-// target "it cannot resolve, such as a shell variable that, if unset or
-// empty, turns this into rm -rf / or rm -rf /*".)
 func isUnresolvableRmTarget(target string) bool {
 	t := strings.Trim(target, `"'`)
 	if t == "" {
@@ -126,7 +122,7 @@ func isUnresolvableRmTarget(target string) bool {
 		return true
 	}
 	// Bare variable reference: $FOO or ${FOO} — unresolvable statically,
-	// could be empty. (Claude Code's key insight.)
+	// could be empty.
 	if strings.HasPrefix(t, "$") {
 		return true
 	}
@@ -223,7 +219,6 @@ func splitCommands(cmd string) []string {
 // tool layer as a Go error — never as model-visible text — so the model
 // cannot argue with or route around a "no". The agent loop recovers it
 // at exactly one choke point and aborts the turn cleanly.
-// (Ported from opencode's Effect.die(DeclinedError) pattern.)
 type DeclinedError struct {
 	ToolName string
 	Reason   string
@@ -252,7 +247,7 @@ type Policy struct {
 	Sticky map[string]bool
 	// unanswered counts consecutive unanswered/declined prompts per sticky
 	// key. After maxUnansweredPrompts, further prompts for the key auto-deny
-	// (prompt-fatigue protection, ported from Claude Code).
+	// (prompt-fatigue protection).
 	unanswered map[string]int
 }
 
@@ -275,7 +270,6 @@ func stickyKey(toolName, args string) string {
 // normalizeCmd reduces a command to its program + first args for sticky matching.
 // Shell wrappers are unwrapped so equivalent commands share a key:
 // `bash -lc "ls"` and `/bin/bash -lc "ls"` both normalize to "ls".
-// (Ported from Codex's canonicalized approval cache keys.)
 func normalizeCmd(cmd string) string {
 	fields := strings.Fields(cmd)
 	// Unwrap: [sudo] (bash|sh) -c(l) "<inner>" / /bin/bash -lc '<inner>'
@@ -329,9 +323,8 @@ func New(mode string) *Policy {
 }
 
 // isOverlyBroadStickyKey detects allow-rules that are too broad to persist,
-// e.g. "bash:*" or "*". (Ported from Claude Code's
-// overlyBroadShellAllowsStrippedByEverySession: broad allows are re-stripped
-// every session so a user can't permanently disable their own safety.)
+// e.g. "bash:*" or "*". Broad allows are re-stripped every session so a
+// user can't permanently disable their own safety.
 func isOverlyBroadStickyKey(key string) bool {
 	k := strings.ToLower(strings.TrimSpace(key))
 	if k == "" || k == "*" {
@@ -348,7 +341,7 @@ func isOverlyBroadStickyKey(key string) bool {
 func (p *Policy) Check(toolName, args string) Decision {
 	key := stickyKey(toolName, args)
 	// Sticky answers win — unless the key is overly broad. Broad allows are
-	// re-stripped every session (defense-in-depth, ported from Claude Code).
+	// re-stripped every session (defense in depth).
 	if allow, ok := p.Sticky[key]; ok {
 		if allow {
 			if isOverlyBroadStickyKey(key) {

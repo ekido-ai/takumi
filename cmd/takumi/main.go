@@ -66,7 +66,7 @@ func run() error {
 }
 
 func usage() {
-	fmt.Println(`takumi — AI coding harness
+	fmt.Println(`takumi — an agent for your own machine
 
 Usage:
   takumi                         Interactive TUI (default)
@@ -75,7 +75,7 @@ Usage:
   takumi version                   Print version
 
 Options:
-  --provider NAME   anthropic | openai | openrouter | deepseek | ollama (default from config)
+  --provider NAME   local | ollama | anthropic | openai | openrouter | deepseek (default: local)
   --model MODEL     Model override
   --workdir DIR     Project directory (default: current directory)
   --max-turns N     Max agent turns (default from config)`)
@@ -95,7 +95,7 @@ func setupAgent(ctx context.Context, providerName, model, workdir string, maxTur
 	if pc == nil {
 		return nil, nil, "", "", fmt.Errorf("provider %q not configured (see ~/.takumi/config.yaml)", providerName)
 	}
-	if pc.APIKey == "" && providerName != "ollama" {
+	if pc.APIKey == "" && providerName != "ollama" && providerName != "local" {
 		return nil, nil, "", "", fmt.Errorf("no API key for provider %q (set the %s env var or edit ~/.takumi/config.yaml)",
 			providerName, strings.ToUpper(providerName)+"_API_KEY")
 	}

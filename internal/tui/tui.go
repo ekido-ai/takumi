@@ -184,7 +184,7 @@ type Model struct {
 	vimMode bool
 	// /autocompact: auto-compact threshold in estimated tokens (0 = off)
 	autocompactTokens int
-	// Compaction tuning (Pi's reserveTokens/keepRecentTokens pattern).
+	// Compaction tuning (reserve and keep-recent tokens).
 	keepRecentTokens int
 	reserveTokens    int
 	contextWindow    int
@@ -421,7 +421,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.appendLine(toolStyle.Render("  recap: ") + msg.summary)
 		} else {
 			// Replace only the pre-cut history with the summary; recent
-			// messages are kept verbatim (Pi's cut-point compaction).
+			// messages are kept verbatim (cut-point compaction).
 			summary := providers.Message{
 				Role:    providers.RoleUser,
 				Content: "[Summary of earlier conversation]\n" + msg.summary,
@@ -643,7 +643,7 @@ func (m *Model) handleAgentEvent(e core.Event) {
 	}
 }
 
-// slashCommands is the full command palette (Claude Code parity).
+// slashCommands is the full command palette.
 // Commands marked (stub) need infrastructure that doesn't exist yet and
 // say so honestly instead of faking it.
 var slashCommands = []struct{ name, desc string }{
@@ -702,41 +702,6 @@ var slashCommands = []struct{ name, desc string }{
 	{"/feedback", "Send feedback (saved to ~/.takumi/feedback.md)"},
 	{"/exit", "Exit takumi"},
 	{"/quit", "Exit takumi"},
-	// Claude Code-specific: no Takumi equivalent
-	{"/upgrade", "Claude Code-specific: no Takumi equivalent"},
-	{"/teleport", "Claude Code-specific: no Takumi equivalent"},
-	{"/ide", "Claude Code-specific: no Takumi equivalent"},
-	{"/voice", "Claude Code-specific: no Takumi equivalent"},
-	{"/plugin", "Claude Code-specific: no Takumi equivalent"},
-	{"/background", "Claude Code-specific: no Takumi equivalent"},
-	{"/tasks", "Claude Code-specific: no Takumi equivalent"},
-	{"/subtask", "Claude Code-specific: no Takumi equivalent"},
-	{"/list-agents", "Claude Code-specific: no Takumi equivalent"},
-	{"/radio", "Claude Code-specific: no Takumi equivalent"},
-	{"/daemon", "Claude Code-specific: no Takumi equivalent"},
-	{"/loops", "Claude Code-specific: no Takumi equivalent"},
-	{"/chrome", "Claude Code-specific: no Takumi equivalent"},
-	{"/wellbeing", "Claude Code-specific: no Takumi equivalent"},
-	{"/powerup", "Claude Code-specific: no Takumi equivalent"},
-	{"/stickers", "Claude Code-specific: no Takumi equivalent"},
-}
-
-// claudeOnly marks commands that exist in Claude Code but have no Takumi
-// equivalent. They are registered so /help is complete, and they answer
-// honestly instead of pretending to work.
-var claudeOnly = map[string]bool{
-	"/upgrade": true, "/teleport": true,
-	"/ide": true, "/chrome": true, "/voice": true, "/radio": true,
-	"/wellbeing": true, "/breaks": true, "/powerup": true, "/stickers": true,
-	"/plugin": true, "/plugins": true, "/marketplace": true, "/daemon": true,
-	"/loops": true, "/autofix-pr": true, "/security-review": true,
-	"/ultrareview": true, "/ultraplan": true, "/advisor": true,
-	"/background": true, "/bg": true, "/tasks": true, "/bashes": true,
-	"/subtask": true, "/list-agents": true, "/peers": true,
-	"/btw": true, "/color": true,
-	"/tui": true, "/scroll-speed": true, "/privacy-settings": true,
-	"/usage-credits": true, "/rate-limit-options": true,
-	"/agents": true,
 }
 
 // needsPersistence marks commands that require infrastructure
@@ -754,16 +719,10 @@ func (m *Model) handleCommand(cmd string) (bool, tea.Cmd) {
 	args := parts[1:]
 
 	// /skill[:name] — invoke a skill (tracked for /skill-doctor).
-	// Must come before the claudeOnly check.
 	if name == "/skill" || strings.HasPrefix(name, "/skill:") {
 		return m.runSkillCommand(name, args)
 	}
 
-	if claudeOnly[name] {
-		m.appendLine(dimStyle.Render("  " + name + " is Claude Code-specific — no Takumi equivalent."))
-		m.syncViewport()
-		return false, nil
-	}
 	if needsPersistence[name] {
 		m.appendLine(warnStyle.Render("  " + name + " needs background sessions, which Takumi doesn't have yet."))
 		m.syncViewport()
@@ -847,7 +806,7 @@ func (m *Model) handleCommand(cmd string) (bool, tea.Cmd) {
 	case "/help":
 		if len(args) == 1 && args[0] == "all" {
 			for _, c := range slashCommands {
-				if !claudeOnly[c.name] && !needsPersistence[c.name] {
+				if !needsPersistence[c.name] {
 					m.appendLine(toolStyle.Render(c.name) + dimStyle.Render("  "+c.desc))
 				}
 			}
@@ -2069,7 +2028,7 @@ func (m *Model) checkAutocompact() tea.Cmd {
 	if m.autocompactTokens <= 0 || m.running {
 		return nil
 	}
-	// Safety cap (Pi's reserveTokens): never let the explicit threshold
+	// Safety cap (the reserve): never let the explicit threshold
 	// exceed contextWindow - reserve.
 	threshold := m.autocompactTokens
 	if cap := m.contextWindow - m.reserveTokens; cap > 0 && threshold > cap {
@@ -2083,7 +2042,7 @@ func (m *Model) checkAutocompact() tea.Cmd {
 	return m.startSummarize(false)
 }
 
-// showTree renders the session lineage tree (Pi's parentId pattern):
+// showTree renders the session lineage tree:
 // ancestors root-first, then the current session marked, then descendants.
 func (m *Model) showTree() {
 	if m.sess == nil {

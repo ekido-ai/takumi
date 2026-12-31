@@ -1,6 +1,6 @@
 // Package providers — retry classification.
 //
-// Ported from Pi's utils/retry.ts: a regex classifier built from ~60
+// A regex classifier built from ~60
 // real-world incident patterns that separates TRANSIENT errors (worth
 // retrying: overloaded, rate limits, 5xx, network blips) from TERMINAL
 // errors (never retry: quota exhausted, billing issues, bad auth, bad

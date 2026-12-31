@@ -49,8 +49,7 @@ type ChatRequest struct {
 	System string
 	// SystemDynamic is the per-session dynamic suffix (workdir, date, etc.).
 	// Providers that support prompt caching put a cache breakpoint between
-	// System and SystemDynamic. (Ported from Claude Code's
-	// __SYSTEM_PROMPT_DYNAMIC_BOUNDARY__ + cacheScope engineering.)
+	// System and SystemDynamic.
 	SystemDynamic string
 	Messages      []Message
 	Tools         []ToolDef

@@ -7,8 +7,7 @@ import (
 	"strings"
 )
 
-// ToolSearchTool implements on-demand tool discovery (ported from
-// Antigravity's `tool_search`): tools are NOT all stuffed into the prompt.
+// ToolSearchTool implements on-demand tool discovery: tools are NOT all stuffed into the prompt.
 // The model starts with a small bootstrap set and discovers the rest
 // lazily by describing what it needs. This is the single biggest
 // context-window win available to a harness.

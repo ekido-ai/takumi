@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// BM25 ranker (ported from Pi's extensions/tool-search/tool.ts).
+// BM25 ranker.
 // Replaces substring matching with real relevance ranking: term frequency
 // saturates (k1), long documents are penalized (b), rare terms score higher
 // (IDF). This is what makes tool discovery actually work for vague queries.

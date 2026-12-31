@@ -35,10 +35,9 @@ type Tool interface {
 	// The returned string is the tool result fed back to the model.
 	Execute(ctx context.Context, tctx *Context, args json.RawMessage) (string, error)
 	// IsReadOnly reports whether the tool never mutates state.
-	// (Ported from Claude Code's per-tool isReadOnly metadata.)
 	IsReadOnly() bool
 	// IsConcurrencySafe reports whether the tool may run in parallel with
-	// other tool calls. (Ported from Claude Code's isConcurrencySafe.)
+	// other tool calls.
 	IsConcurrencySafe() bool
 }
 

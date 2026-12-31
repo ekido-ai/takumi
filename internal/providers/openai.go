@@ -43,6 +43,9 @@ func init() {
 	Register("openrouter", openAICompatCtor("openrouter", "https://openrouter.ai/api/v1", "nvidia/nemotron-3-super-120b-a12b:free"))
 	Register("deepseek", openAICompatCtor("deepseek", "https://api.deepseek.com/v1", "deepseek-chat"))
 	Register("ollama", openAICompatCtor("ollama", "http://localhost:11434/v1", "qwen3:8b"))
+	// local is any OpenAI-compatible server on this machine; llama.cpp's
+	// llama-server listens on port 8080 by default. It is the default provider.
+	Register("local", openAICompatCtor("local", "http://127.0.0.1:8080/v1", "local"))
 }
 
 func (p *OpenAICompatProvider) Name() string { return p.name }
