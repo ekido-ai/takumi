@@ -78,16 +78,19 @@ Options:
   --provider NAME   local | ollama | anthropic | openai | openrouter | deepseek (default: local)
   --model MODEL     Model override
   --workdir DIR     Project directory (default: current directory)
-  --max-turns N     Max agent turns (default from config)`)
+  --max-turns N     Max agent turns (default from config)
+  --offline         Talk only to a model server on this machine and deny
+                    bash commands that reach the network`)
 }
 
 // setupAgent loads config and builds the agent. Shared by TUI and run.
 // It also starts configured MCP servers; the caller must Close the manager.
-func setupAgent(ctx context.Context, providerName, model, workdir string, maxTurns int) (*core.Agent, *mcp.Manager, string, string, error) {
+func setupAgent(ctx context.Context, providerName, model, workdir string, maxTurns int, offline bool) (*core.Agent, *mcp.Manager, string, string, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return nil, nil, "", "", err
 	}
+	offline = offline || cfg.Offline
 	if providerName == "" {
 		providerName = cfg.DefaultProvider
 	}
@@ -95,7 +98,16 @@ func setupAgent(ctx context.Context, providerName, model, workdir string, maxTur
 	if pc == nil {
 		return nil, nil, "", "", fmt.Errorf("provider %q not configured (see ~/.takumi/config.yaml)", providerName)
 	}
-	if pc.APIKey == "" && providerName != "ollama" && providerName != "local" {
+	if offline {
+		if pc.BaseURL == "" {
+			return nil, nil, "", "", fmt.Errorf("offline: provider %q has no base_url; offline mode needs a model server on this machine", providerName)
+		}
+		if err := providers.CheckLocalURL(pc.BaseURL); err != nil {
+			return nil, nil, "", "", err
+		}
+		providers.SetOffline(true)
+	}
+	if pc.APIKey == "" && providerName != "ollama" && providerName != "local" && !offline {
 		return nil, nil, "", "", fmt.Errorf("no API key for provider %q (set the %s env var or edit ~/.takumi/config.yaml)",
 			providerName, strings.ToUpper(providerName)+"_API_KEY")
 	}
@@ -139,7 +151,7 @@ func setupAgent(ctx context.Context, providerName, model, workdir string, maxTur
 	}
 	agent := core.NewAgent(p, reg, &tools.Context{Workdir: wd, MutQueue: tools.NewMutationQueue()}, "", turns)
 	// Headless run: no interactive approver -> Prompt verdicts fail closed.
-	agent.SetPolicy(policy.New(cfg.Mode), nil)
+	agent.SetPolicy(newPolicy(cfg.Mode, offline), nil)
 	// Hooks from config.
 	hookCfg := map[string][]hooks.Hook{}
 	for name, hs := range cfg.Hooks {
@@ -154,12 +166,20 @@ func setupAgent(ctx context.Context, providerName, model, workdir string, maxTur
 	return agent, mgr, providerName, modelName, nil
 }
 
+// newPolicy builds the approval policy; offline adds the network screen.
+func newPolicy(mode string, offline bool) *policy.Policy {
+	p := policy.New(mode)
+	p.Offline = offline
+	return p
+}
+
 func cmdTUI(args []string) error {
 	fs := flag.NewFlagSet("takumi", flag.ContinueOnError)
 	providerName := fs.String("provider", "", "provider name")
 	model := fs.String("model", "", "model override")
 	workdir := fs.String("workdir", "", "project directory")
 	maxTurns := fs.Int("max-turns", 0, "max turns")
+	offline := fs.Bool("offline", false, "talk only to a model server on this machine; deny network commands")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err // main exits 0 without printing
@@ -169,7 +189,7 @@ func cmdTUI(args []string) error {
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q (use takumi run for headless tasks)", fs.Arg(0))
 	}
-	agent, mgr, pname, mname, err := setupAgent(context.Background(), *providerName, *model, *workdir, *maxTurns)
+	agent, mgr, pname, mname, err := setupAgent(context.Background(), *providerName, *model, *workdir, *maxTurns, *offline)
 	if err != nil {
 		return err
 	}
@@ -178,7 +198,7 @@ func cmdTUI(args []string) error {
 	if err != nil {
 		return err
 	}
-	return tui.Run(agent, policy.New(cfg.Mode), pname, mname,
+	return tui.Run(agent, newPolicy(cfg.Mode, *offline || cfg.Offline), pname, mname,
 		func(model string) providers.Provider {
 			pc := cfg.Provider(pname)
 			if pc == nil {
@@ -195,6 +215,7 @@ func cmdRun(args []string) error {
 	workdir := fs.String("workdir", "", "project directory")
 	maxTurns := fs.Int("max-turns", 0, "max turns")
 	maxTokens := fs.Int("max-tokens", 0, "max tokens per request")
+	offline := fs.Bool("offline", false, "talk only to a model server on this machine; deny network commands")
 	if err := fs.Parse(orderRunArgs(fs, args)); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err // main exits 0 without printing
@@ -209,7 +230,7 @@ func cmdRun(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	agent, mgr, pcName, modelName, err := setupAgent(ctx, *providerName, *model, *workdir, *maxTurns)
+	agent, mgr, pcName, modelName, err := setupAgent(ctx, *providerName, *model, *workdir, *maxTurns, *offline)
 	if err != nil {
 		return err
 	}
@@ -241,7 +262,7 @@ func orderRunArgs(fs *flag.FlagSet, args []string) []string {
 		}
 		options = append(options, arg)
 		name, _, inlineValue := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
-		if !inlineValue && fs.Lookup(name) != nil && i+1 < len(args) {
+		if !inlineValue && fs.Lookup(name) != nil && !isBoolFlag(fs, name) && i+1 < len(args) {
 			i++
 			options = append(options, args[i])
 		}
@@ -250,6 +271,13 @@ func orderRunArgs(fs *flag.FlagSet, args []string) []string {
 		return options
 	}
 	return append(append(options, "--"), task...)
+}
+
+// isBoolFlag reports whether a flag takes no value (e.g. --offline).
+func isBoolFlag(fs *flag.FlagSet, name string) bool {
+	f := fs.Lookup(name)
+	b, ok := f.Value.(interface{ IsBoolFlag() bool })
+	return ok && b.IsBoolFlag()
 }
 
 func printEvent(e core.Event) {

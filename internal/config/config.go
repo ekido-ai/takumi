@@ -34,6 +34,8 @@ type Config struct {
 	MaxTurns        int                        `yaml:"max_turns"`
 	MCPServers      map[string]MCPServerConfig `yaml:"mcp_servers"`
 	Hooks           map[string][]HookConfig    `yaml:"hooks"`
+	// Offline keeps Takumi's own traffic on this machine (see --offline).
+	Offline bool `yaml:"offline"`
 }
 
 // HookConfig is one shell command for a hook point.

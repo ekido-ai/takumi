@@ -33,7 +33,7 @@ func init() {
 			apiKey:  apiKey,
 			baseURL: strings.TrimSuffix(baseURL, "/"),
 			model:   model,
-			client:  &http.Client{Timeout: 0},
+			client:  newHTTPClient(),
 		}
 	})
 }

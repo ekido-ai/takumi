@@ -26,6 +26,7 @@ func cmdEval(args []string) error {
 	keyEnv := fs.String("api-key-env", "", "environment variable that holds the API key (empty for local servers)")
 	out := fs.String("out", "eval-results", "directory for the result files")
 	repeat := fs.Int("repeat", 1, "runs per task")
+	offline := fs.Bool("offline", false, "refuse any server that is not on this machine")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err
@@ -45,6 +46,12 @@ func cmdEval(args []string) error {
 		if key == "" {
 			return fmt.Errorf("%s is empty", *keyEnv)
 		}
+	}
+	if *offline {
+		if err := providers.CheckLocalURL(*baseURL); err != nil {
+			return err
+		}
+		providers.SetOffline(true)
 	}
 	p := providers.New(*providerName, key, *baseURL, *model)
 	if p == nil {
