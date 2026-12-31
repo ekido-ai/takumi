@@ -89,6 +89,12 @@ func (p *OpenAICompatProvider) Stream(ctx context.Context, req ChatRequest) (<-c
 		"stream":      true,
 		"stream_options": map[string]any{"include_usage": true},
 	}
+	if req.Temperature != nil {
+		bodyMap["temperature"] = *req.Temperature
+	}
+	if req.Seed != nil {
+		bodyMap["seed"] = *req.Seed
+	}
 	if len(tools) > 0 {
 		bodyMap["tools"] = tools
 		bodyMap["tool_choice"] = "auto"

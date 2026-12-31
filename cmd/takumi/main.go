@@ -51,6 +51,8 @@ func run() error {
 	switch os.Args[1] {
 	case "run":
 		return cmdRun(os.Args[2:])
+	case "eval":
+		return cmdEval(os.Args[2:])
 	case "help":
 		usage()
 		return nil
@@ -69,6 +71,7 @@ func usage() {
 Usage:
   takumi                         Interactive TUI (default)
   takumi run "task description"   Run the agent headless on a task
+  takumi eval suite.yaml          Score a model on a suite of tool-calling tasks
   takumi version                   Print version
 
 Options:

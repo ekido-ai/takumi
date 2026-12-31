@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -178,5 +179,33 @@ func TestOpenAICompatStream(t *testing.T) {
 func TestUnknownProvider(t *testing.T) {
 	if p := New("nope", "", "", ""); p != nil {
 		t.Error("expected nil for unknown provider")
+	}
+}
+
+func TestOpenAISendsSamplingOnlyWhenSet(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		bodies = append(bodies, b)
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer srv.Close()
+	p := New("openai", "", srv.URL, "m")
+	temp, seed := 0.0, 7
+	for _, req := range []ChatRequest{{}, {Temperature: &temp, Seed: &seed}} {
+		req.Messages = []Message{{Role: RoleUser, Content: "hi"}}
+		ch, err := p.Stream(context.Background(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		collectEvents(t, ch)
+	}
+	if _, ok := bodies[0]["temperature"]; ok {
+		t.Errorf("temperature sent when unset: %v", bodies[0])
+	}
+	if bodies[1]["temperature"] != 0.0 || bodies[1]["seed"] != 7.0 {
+		t.Errorf("sampling not sent: %v", bodies[1])
 	}
 }

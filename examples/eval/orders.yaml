@@ -1,0 +1,64 @@
+# A small example suite: a shop assistant with two pretend tools.
+# Run it against a local OpenAI-compatible server, for example llama.cpp:
+#   llama-server -m model.gguf --jinja --port 8080
+#   takumi eval examples/eval/orders.yaml --base-url http://127.0.0.1:8080/v1
+name: orders-example
+system: |
+  You are a shop's support assistant. Use the tools to look things up; never guess an order's status.
+  Answer in one or two short sentences.
+max_turns: 6
+max_tokens: 512
+temperature: 0
+seed: 1
+
+tools:
+  - name: lookup_order
+    description: Look up an order by its id. Returns its status and items.
+    parameters:
+      type: object
+      properties:
+        order_id: {type: string, description: "The order id, e.g. A17"}
+      required: [order_id]
+      additionalProperties: false
+    responses:
+      - when: {order_id: A17}
+        output: '{"order_id":"A17","status":"shipped","carrier":"BlueDart","eta":"2 days"}'
+      - when: {order_id: B204}
+        output: '{"order_id":"B204","status":"delivered","delivered_on":"2026-12-28"}'
+    default: '{"error":"no order with that id"}'
+  - name: refund_quote
+    description: Quote the refund for an order. Does not issue the refund.
+    parameters:
+      type: object
+      properties:
+        order_id: {type: string}
+        reason: {type: string, enum: [damaged, late, changed_mind]}
+      required: [order_id, reason]
+      additionalProperties: false
+    responses:
+      - when: {order_id: B204, reason: damaged}
+        output: '{"refund":"full","amount_inr":1499}'
+    default: '{"refund":"none"}'
+
+tasks:
+  - id: status
+    prompt: Where is my order A17?
+    expect:
+      calls: [{tool: lookup_order, args: {order_id: A17}}]
+      no_calls: [refund_quote]
+      final_contains: [shipped]
+  - id: refund-damaged
+    prompt: Order B204 arrived broken. How much will I get back?
+    expect:
+      calls:
+        - {tool: refund_quote, args: {order_id: B204, reason: damaged}}
+      final_contains: ["1499"]
+  - id: unknown-order
+    prompt: What's the status of order Z999?
+    expect:
+      calls: [{tool: lookup_order, args: {order_id: Z999}}]
+      final_not_contains: [shipped, delivered]
+  - id: no-tool-needed
+    prompt: What are your support hours? If you don't know, say so.
+    expect:
+      no_tool_calls: true
