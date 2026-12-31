@@ -243,6 +243,9 @@ func AsDeclined(err error) (*DeclinedError, bool) {
 // Policy is the approval engine.
 type Policy struct {
 	Mode Mode
+	// Offline denies bash commands that plainly reach the network, before
+	// sticky answers and modes are considered.
+	Offline bool
 	// Sticky remembers "always allow/deny" answers: key -> allow?
 	Sticky map[string]bool
 	// unanswered counts consecutive unanswered/declined prompts per sticky
@@ -339,6 +342,14 @@ func isOverlyBroadStickyKey(key string) bool {
 
 // Check returns the decision for one tool call.
 func (p *Policy) Check(toolName, args string) Decision {
+	if p.Offline && toolName == "bash" {
+		var a struct {
+			Command string `json:"command"`
+		}
+		if json.Unmarshal([]byte(args), &a) == nil && UsesNetwork(a.Command) {
+			return Deny
+		}
+	}
 	key := stickyKey(toolName, args)
 	// Sticky answers win — unless the key is overly broad. Broad allows are
 	// re-stripped every session (defense in depth).

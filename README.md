@@ -8,7 +8,7 @@ Takumi started as Piyush Garg's personal project on 15 October 2026 and moved to
 
 ## Features
 
-- **Local first:** the default provider is a model server on `127.0.0.1`; Ollama, OpenAI-compatible APIs, Anthropic, OpenRouter
+- **Local first:** an offline mode, and the default provider is a model server on `127.0.0.1`; Ollama, OpenAI-compatible APIs, Anthropic, OpenRouter
   and DeepSeek also work
 - **Agent loop** with turn, tool-call and token budgets, streaming, and parallel-safe tool dispatch
 - **Tools:** `read`, `write`, `edit`, `bash`, `grep`, `glob`, MCP servers, and tool search, so a small model sees few schemas at once
@@ -69,6 +69,20 @@ max_turns: 25
 Use `/help` for common commands and `/help all` for the full list, and `/plan` for read-only planning. Enter sends, Alt+Enter adds a
 newline, Ctrl+C interrupts the turn or exits when idle. In approval prompts, Y allows, A/D remembers the choice for this session,
 N or Esc denies.
+
+## Offline mode
+
+`takumi --offline` (also `takumi run --offline`, `takumi eval --offline`, or `offline: true` in the config) keeps Takumi's own
+traffic on this machine:
+
+- the provider must have a `base_url` on localhost, or Takumi will not start;
+- its HTTP client ignores proxy settings and refuses any address that does not resolve to loopback, so a redirect or DNS answer
+  cannot send a request elsewhere;
+- bash commands that plainly reach the network (`curl`, `wget`, `ssh`, `git push`, `pip install`, `npm install` and similar) are
+  denied, even if you allowed them earlier in the session.
+
+What it does not do: programs Takumi starts (bash commands, MCP servers, hooks) are not sandboxed, and a program can still open a
+connection by itself. For a hard guarantee, run Takumi in a container or VM without a network.
 
 ## Evals
 

@@ -666,6 +666,9 @@ func denialMessage(tc providers.ToolCall) string {
 				return fmt.Sprintf("refused: %q targets %q, which could delete far more than intended (an unresolvable path, home directory, or filesystem root). The command was NOT run. Do not work around this check by splitting, scripting, quoting differently, or re-issuing the removal through another tool or shell.",
 					a.Command, target)
 			}
+			if policy.UsesNetwork(a.Command) && providers.Offline() {
+				return fmt.Sprintf("refused: Takumi is in offline mode and %q reaches the network. The command was NOT run. Work with what is already on this machine, or tell the user what you would need to download.", a.Command)
+			}
 		}
 		return fmt.Sprintf("refused by policy: %q is not allowed. The command was NOT run.", tc.Arguments)
 	}
