@@ -58,6 +58,9 @@ type ChatRequest struct {
 	// run can be repeated; interactive use leaves the provider's defaults.
 	Temperature *float64
 	Seed        *int
+	// ParallelToolCalls, when set, tells the server whether the model may
+	// return several tool calls at once (small models do better with false).
+	ParallelToolCalls *bool
 }
 
 // Stream events emitted by providers. Providers accumulate streaming

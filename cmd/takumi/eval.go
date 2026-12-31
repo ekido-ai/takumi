@@ -27,6 +27,7 @@ func cmdEval(args []string) error {
 	out := fs.String("out", "eval-results", "directory for the result files")
 	repeat := fs.Int("repeat", 1, "runs per task")
 	offline := fs.Bool("offline", false, "refuse any server that is not on this machine")
+	small := fs.Bool("small", false, "small-model mode: one tool call at a time, schema hints on wrong calls")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err
@@ -70,7 +71,7 @@ func cmdEval(args []string) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			r := eval.RunTask(ctx, suite, task, p, *model, run)
+			r := eval.RunTask(ctx, suite, task, p, *model, run, eval.Options{Small: *small})
 			results = append(results, r)
 			mark := "PASS"
 			if !r.Pass {

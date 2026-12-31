@@ -36,6 +36,8 @@ type Config struct {
 	Hooks           map[string][]HookConfig    `yaml:"hooks"`
 	// Offline keeps Takumi's own traffic on this machine (see --offline).
 	Offline bool `yaml:"offline"`
+	// SmallModel turns on small-model mode (see --small).
+	SmallModel bool `yaml:"small_model"`
 }
 
 // HookConfig is one shell command for a hook point.
