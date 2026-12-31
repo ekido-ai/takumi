@@ -48,7 +48,9 @@ func TestSlashCommands(t *testing.T) {
 		t.Error("expected unknown-command message")
 	}
 	m3 := testModel(t)
-	t.Setenv("HOME", t.TempDir()) // isolate session dir
+	isolatedHome := t.TempDir() // isolate session dir
+	t.Setenv("HOME", isolatedHome)
+	t.Setenv("USERPROFILE", isolatedHome)
 	oldID := m3.sess.ID
 	m3.appendLine("x")
 	m3.history = append(m3.history, providers.Message{Role: providers.RoleUser, Content: "hi"})
@@ -75,7 +77,9 @@ func TestSlashCommands(t *testing.T) {
 }
 
 func TestSessionResumeContinue(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	isolatedHome := t.TempDir()
+	t.Setenv("HOME", isolatedHome)
+	t.Setenv("USERPROFILE", isolatedHome)
 	m := testModel(t)
 	m.history = append(m.history, providers.Message{Role: providers.RoleUser, Content: "remember me"})
 	m.handleCommand("/clear") // saves first session, starts second
@@ -131,7 +135,9 @@ func TestSessionResumeContinue(t *testing.T) {
 }
 
 func TestSessionBranchRename(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	isolatedHome := t.TempDir()
+	t.Setenv("HOME", isolatedHome)
+	t.Setenv("USERPROFILE", isolatedHome)
 	m := testModel(t)
 	m.history = append(m.history, providers.Message{Role: providers.RoleUser, Content: "base"})
 	oldID := m.sess.ID
@@ -392,6 +398,7 @@ func TestModeCommands(t *testing.T) {
 	// /bug and /feedback append to ~/.takumi/feedback.md
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	m2.handleCommand("/bug the prompt bar flickers on resize")
 	data, err2 := os.ReadFile(filepath.Join(home, ".takumi", "feedback.md"))
 	if err2 != nil {
@@ -489,6 +496,7 @@ func TestInterruptKey(t *testing.T) {
 func TestImportSession(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	m := testModel(t)
 	// Build a fake session file.
 	s := session.New("anthropic", "model-x")
@@ -522,6 +530,7 @@ func TestImportSession(t *testing.T) {
 func TestInsights(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	m := testModel(t)
 	// Two sessions with stats.
 	for i, model := range []string{"m1", "m2"} {
@@ -546,6 +555,7 @@ func TestInsights(t *testing.T) {
 func TestLoginLogout(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	// Seed a config with an env-var reference to prove it's preserved.
 	cfgDir := filepath.Join(home, ".takumi")
 	os.MkdirAll(cfgDir, 0700)
@@ -580,6 +590,7 @@ func TestLoginLogout(t *testing.T) {
 func TestSkillInvokeAndDoctor(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	// Install two skills.
 	for _, name := range []string{"review", "summarize"} {
 		dir := filepath.Join(home, ".takumi", "skills", name)
@@ -609,7 +620,9 @@ func TestSkillInvokeAndDoctor(t *testing.T) {
 
 func TestTreeCommand(t *testing.T) {
 	m := testModel(t)
-	t.Setenv("HOME", t.TempDir()) // isolate session dir
+	isolatedHome := t.TempDir() // isolate session dir
+	t.Setenv("HOME", isolatedHome)
+	t.Setenv("USERPROFILE", isolatedHome)
 
 	// Save current session, branch twice, then render the tree.
 	m.sess.Messages = []providers.Message{{Role: providers.RoleUser, Content: "root task"}}
@@ -697,7 +710,9 @@ func TestCompactionSettings(t *testing.T) {
 // "error:" line seen in the TUI: agent.Run emits core.EventError AND returns
 // the same error, so without dedupe both paths render it.
 func TestRunErrorRenderedOnce(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	isolatedHome := t.TempDir()
+	t.Setenv("HOME", isolatedHome)
+	t.Setenv("USERPROFILE", isolatedHome)
 	m := testModel(t)
 	m.running = true
 	m.runErrShown = false

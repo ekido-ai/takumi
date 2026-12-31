@@ -11,6 +11,7 @@ import (
 func TestSaveLoadRoundtrip(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 
 	s := New("openrouter", "test-model")
 	s.Messages = append(s.Messages,
@@ -41,6 +42,7 @@ func TestSaveLoadRoundtrip(t *testing.T) {
 func TestLoadByPrefix(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	s := New("p", "m")
 	if err := Save(s); err != nil {
 		t.Fatal(err)
@@ -60,6 +62,7 @@ func TestLoadByPrefix(t *testing.T) {
 func TestListLatest(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	if _, err := os.Stat(filepath.Join(dir, ".takumi", "sessions")); !os.IsNotExist(err) {
 		// fine either way
 	}
@@ -104,6 +107,7 @@ func TestBranch(t *testing.T) {
 func TestBranchParentLink(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 
 	parent := New("openrouter", "m")
 	parent.Messages = []providers.Message{{Role: providers.RoleUser, Content: "hi"}}
@@ -133,6 +137,7 @@ func TestBranchParentLink(t *testing.T) {
 func TestTreeNavigation(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 
 	root := New("openrouter", "m")
 	if err := Save(root); err != nil {
