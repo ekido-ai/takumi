@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -20,6 +21,7 @@ func TestExpandEnv(t *testing.T) {
 func TestSaveLoadRoundTrip(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 
 	cfg := defaultConfig()
 	cfg.Mode = "approve"
@@ -31,7 +33,8 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fi.Mode().Perm()&0o077 != 0 {
+	// Windows has no Unix permission bits; Go reports 0666 there.
+	if runtime.GOOS != "windows" && fi.Mode().Perm()&0o077 != 0 {
 		t.Errorf("config perms = %o, want 0600", fi.Mode().Perm())
 	}
 
@@ -53,6 +56,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 func TestFirstLoadResolvesProviderKey(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("ANTHROPIC_API_KEY", "test-first-run")
 	cfg, err := Load()

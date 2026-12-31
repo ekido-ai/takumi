@@ -55,6 +55,10 @@ type ChatRequest struct {
 	Messages      []Message
 	Tools         []ToolDef
 	MaxTokens     int
+	// Temperature and Seed are sent only when set. Evals set them so that a
+	// run can be repeated; interactive use leaves the provider's defaults.
+	Temperature *float64
+	Seed        *int
 }
 
 // Stream events emitted by providers. Providers accumulate streaming

@@ -45,7 +45,11 @@ type Event struct {
 	Decline  *policy.DeclinedError // EventDeclined
 	Final    string                // EventDone
 	Usage    *providers.Usage
-	Err      error // EventError
+	// Total is the usage summed over every turn of the run (EventDone).
+	Total *providers.Usage
+	// Turns is the number of model turns the run took (EventDone).
+	Turns int
+	Err   error // EventError
 }
 
 // DefaultSystemPrompt is the base instruction for the coding agent.
@@ -88,6 +92,12 @@ type Agent struct {
 	// + discovered tools are sent to the provider (Antigravity's on-demand
 	// tool discovery: saves context by not shipping every schema upfront).
 	discovered map[string]bool
+	// exposeOnly, when set, is exactly the set of tools sent to the
+	// provider (evals: the suite's tools, never tool_search).
+	exposeOnly map[string]bool
+	// temperature and seed are sent with every request when set (evals).
+	temperature *float64
+	seed        *int
 	// gate is Codex's RwLock parallel scheduler: concurrency-safe tools
 	// take RLock (run in parallel), mutating tools take Lock (serialize).
 	gate sync.RWMutex
@@ -226,7 +236,11 @@ var bootstrapTools = map[string]bool{
 func (a *Agent) ToolDefinitions() []providers.ToolDef {
 	defs := make([]providers.ToolDef, 0)
 	for _, name := range a.tools.Names() {
-		if !bootstrapTools[name] && !a.discovered[name] {
+		if a.exposeOnly != nil {
+			if !a.exposeOnly[name] {
+				continue
+			}
+		} else if !bootstrapTools[name] && !a.discovered[name] {
 			continue
 		}
 		t, _ := a.tools.Get(name)
@@ -237,6 +251,21 @@ func (a *Agent) ToolDefinitions() []providers.ToolDef {
 		})
 	}
 	return defs
+}
+
+// ExposeOnly sends exactly these tools to the provider, replacing the
+// bootstrap + discovered set. Used by evals.
+func (a *Agent) ExposeOnly(names ...string) {
+	a.exposeOnly = map[string]bool{}
+	for _, n := range names {
+		a.exposeOnly[n] = true
+	}
+}
+
+// SetSampling fixes temperature and seed for every request (nil leaves the
+// provider default). Used by evals so that runs can be repeated.
+func (a *Agent) SetSampling(temperature *float64, seed *int) {
+	a.temperature, a.seed = temperature, seed
 }
 
 // Discover marks tools as available (used by tool_search).
@@ -303,6 +332,8 @@ func (a *Agent) Run(ctx context.Context, messages []providers.Message, onEvent f
 
 	var lastUsage *providers.Usage
 	formatErrStreak := 0
+	var total providers.Usage
+	turnsDone := 0
 	for turn := 1; turn <= a.maxTurns; turn++ {
 		select {
 		case <-ctx.Done():
@@ -316,6 +347,11 @@ func (a *Agent) Run(ctx context.Context, messages []providers.Message, onEvent f
 			return messages, runErr
 		}
 		lastUsage = usage
+		turnsDone = turn
+		if usage != nil {
+			total.InputTokens += usage.InputTokens
+			total.OutputTokens += usage.OutputTokens
+		}
 
 		// Pi pattern (agent-loop.ts:430): if the response was truncated
 		// (stopReason=length), tool call arguments may be cut mid-JSON.
@@ -331,7 +367,7 @@ func (a *Agent) Run(ctx context.Context, messages []providers.Message, onEvent f
 
 		if len(calls) == 0 {
 			messages = append(messages, providers.Message{Role: providers.RoleAssistant, Content: text})
-			emit(Event{Type: EventDone, Final: text, Usage: lastUsage})
+			emit(Event{Type: EventDone, Final: text, Usage: lastUsage, Total: &total, Turns: turnsDone})
 			return messages, nil
 		}
 		if !emit(Event{Type: EventTurnEnd, Turn: turn}) {
@@ -353,7 +389,7 @@ func (a *Agent) Run(ctx context.Context, messages []providers.Message, onEvent f
 			return messages, ctx.Err()
 		}
 		if declined {
-			emit(Event{Type: EventDone, Final: text, Usage: lastUsage})
+			emit(Event{Type: EventDone, Final: text, Usage: lastUsage, Total: &total, Turns: turnsDone})
 			return messages, nil
 		}
 		if steered := a.drainSteer(); len(steered) > 0 {
@@ -434,6 +470,8 @@ func (a *Agent) streamOnce(ctx context.Context, messages []providers.Message, em
 		Messages:      messages,
 		Tools:         a.ToolDefinitions(),
 		MaxTokens:     a.maxTokens,
+		Temperature:   a.temperature,
+		Seed:          a.seed,
 	})
 	if err != nil {
 		return "", nil, "", nil, nil, 0, err
@@ -517,6 +555,8 @@ func (a *Agent) execToolsParallel(ctx context.Context, calls []providers.ToolCal
 			t, ok := a.tools.Get(tc.Name)
 			if !ok {
 				results[i] = result{output: fmt.Sprintf("error: unknown tool %q", tc.Name)}
+				safeEmit(Event{Type: EventToolStart, ToolName: tc.Name, ToolArgs: tc.Arguments})
+				safeEmit(Event{Type: EventToolResult, ToolName: tc.Name, Output: results[i].output})
 				return
 			}
 			// Codex's gate.

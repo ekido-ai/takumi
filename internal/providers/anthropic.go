@@ -67,14 +67,18 @@ func (p *AnthropicProvider) Stream(ctx context.Context, req ChatRequest) (<-chan
 	if maxTokens <= 0 {
 		maxTokens = 8192
 	}
-	body, _ := json.Marshal(map[string]any{
+	bodyMap := map[string]any{
 		"model":      model,
 		"system":     systemBlocks(req.System, req.SystemDynamic),
 		"messages":   msgs,
 		"tools":      tools,
 		"max_tokens": maxTokens,
 		"stream":     true,
-	})
+	}
+	if req.Temperature != nil {
+		bodyMap["temperature"] = *req.Temperature // Anthropic has no seed
+	}
+	body, _ := json.Marshal(bodyMap)
 
 	httpReq, err := http.NewRequestWithContext(ctx, "POST", p.baseURL+"/v1/messages", bytes.NewReader(body))
 	if err != nil {

@@ -89,6 +89,22 @@ In approval prompts, choose Y to allow or A/D to remember a choice for the
 tool or command in this session, then press Enter to confirm. N or Esc denies immediately.
 Page Up reveals more of long arguments.
 
+## Evals
+
+`takumi eval` scores a model on a suite of tool-calling tasks. A suite (YAML) defines pretend tools, each with a JSON Schema and canned
+replies, and tasks, each with a prompt and the rules a correct run must meet: which tools to call with which arguments, which tools
+must not be called, and what the final answer must or must not contain. The agent sees only the suite's tools; no file, shell or
+network tool is registered in an eval. Temperature and seed come from the suite, so a run can be repeated.
+
+```
+llama-server -m model.gguf --jinja --port 8080
+takumi eval examples/eval/orders.yaml --base-url http://127.0.0.1:8080/v1 --repeat 3
+```
+
+Each run is written to `eval-results/<task>__r<n>.json` (calls, invalid calls and why, turns, tokens, time, failures), with a
+`summary.json` holding the pass rate and the share of valid tool calls. Any OpenAI-compatible server works; `--api-key-env NAME`
+reads a key for hosted ones.
+
 ## Architecture
 
 ```
