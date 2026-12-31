@@ -84,6 +84,19 @@ traffic on this machine:
 What it does not do: programs Takumi starts (bash commands, MCP servers, hooks) are not sandboxed, and a program can still open a
 connection by itself. For a hard guarantee, run Takumi in a container or VM without a network.
 
+## Small-model mode
+
+`takumi --small` (also `takumi run --small`, or `small_model: true` in the config) is for models of a few billion parameters:
+
+- a short system prompt (a custom prompt is kept);
+- the six core tools (`read`, `grep`, `glob`, `edit`, `write`, `bash`) are sent directly, without the tool-search step; MCP tools
+  are not sent in this mode;
+- one tool call per turn (`parallel_tool_calls: false`);
+- when a call's arguments are wrong, the reply includes the tool's schema, and an unknown tool name gets the list of tools.
+
+With llama.cpp, start the server with `--jinja` so that tool calls use the model's own template and grammar. Whether this mode
+helps a given model is for `takumi eval --small` to show; we have not published numbers yet.
+
 ## Evals
 
 `takumi eval` scores a model on a suite of tool-calling tasks. A suite (YAML) defines pretend tools, each with a JSON Schema and canned

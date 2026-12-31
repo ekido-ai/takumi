@@ -98,6 +98,9 @@ func (p *OpenAICompatProvider) Stream(ctx context.Context, req ChatRequest) (<-c
 	if req.Seed != nil {
 		bodyMap["seed"] = *req.Seed
 	}
+	if req.ParallelToolCalls != nil && len(tools) > 0 {
+		bodyMap["parallel_tool_calls"] = *req.ParallelToolCalls
+	}
 	if len(tools) > 0 {
 		bodyMap["tools"] = tools
 		bodyMap["tool_choice"] = "auto"

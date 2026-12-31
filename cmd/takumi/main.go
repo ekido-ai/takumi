@@ -80,12 +80,14 @@ Options:
   --workdir DIR     Project directory (default: current directory)
   --max-turns N     Max agent turns (default from config)
   --offline         Talk only to a model server on this machine and deny
-                    bash commands that reach the network`)
+                    bash commands that reach the network
+  --small           Small-model mode: short prompt, six core tools sent
+                    directly, one tool call at a time`)
 }
 
 // setupAgent loads config and builds the agent. Shared by TUI and run.
 // It also starts configured MCP servers; the caller must Close the manager.
-func setupAgent(ctx context.Context, providerName, model, workdir string, maxTurns int, offline bool) (*core.Agent, *mcp.Manager, string, string, error) {
+func setupAgent(ctx context.Context, providerName, model, workdir string, maxTurns int, offline, small bool) (*core.Agent, *mcp.Manager, string, string, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return nil, nil, "", "", err
@@ -152,6 +154,9 @@ func setupAgent(ctx context.Context, providerName, model, workdir string, maxTur
 	agent := core.NewAgent(p, reg, &tools.Context{Workdir: wd, MutQueue: tools.NewMutationQueue()}, "", turns)
 	// Headless run: no interactive approver -> Prompt verdicts fail closed.
 	agent.SetPolicy(newPolicy(cfg.Mode, offline), nil)
+	if small || cfg.SmallModel {
+		agent.SetSmall()
+	}
 	// Hooks from config.
 	hookCfg := map[string][]hooks.Hook{}
 	for name, hs := range cfg.Hooks {
@@ -180,6 +185,7 @@ func cmdTUI(args []string) error {
 	workdir := fs.String("workdir", "", "project directory")
 	maxTurns := fs.Int("max-turns", 0, "max turns")
 	offline := fs.Bool("offline", false, "talk only to a model server on this machine; deny network commands")
+	small := fs.Bool("small", false, "small-model mode: short prompt, six core tools, one call at a time")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err // main exits 0 without printing
@@ -189,7 +195,7 @@ func cmdTUI(args []string) error {
 	if fs.NArg() > 0 {
 		return fmt.Errorf("unexpected argument %q (use takumi run for headless tasks)", fs.Arg(0))
 	}
-	agent, mgr, pname, mname, err := setupAgent(context.Background(), *providerName, *model, *workdir, *maxTurns, *offline)
+	agent, mgr, pname, mname, err := setupAgent(context.Background(), *providerName, *model, *workdir, *maxTurns, *offline, *small)
 	if err != nil {
 		return err
 	}
@@ -216,6 +222,7 @@ func cmdRun(args []string) error {
 	maxTurns := fs.Int("max-turns", 0, "max turns")
 	maxTokens := fs.Int("max-tokens", 0, "max tokens per request")
 	offline := fs.Bool("offline", false, "talk only to a model server on this machine; deny network commands")
+	small := fs.Bool("small", false, "small-model mode: short prompt, six core tools, one call at a time")
 	if err := fs.Parse(orderRunArgs(fs, args)); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err // main exits 0 without printing
@@ -230,7 +237,7 @@ func cmdRun(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	agent, mgr, pcName, modelName, err := setupAgent(ctx, *providerName, *model, *workdir, *maxTurns, *offline)
+	agent, mgr, pcName, modelName, err := setupAgent(ctx, *providerName, *model, *workdir, *maxTurns, *offline, *small)
 	if err != nil {
 		return err
 	}

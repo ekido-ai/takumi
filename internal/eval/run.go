@@ -59,8 +59,15 @@ type Summary struct {
 	TotalOutTokens   int     `json:"total_output_tokens"`
 }
 
+// Options change how a task is run.
+type Options struct {
+	// Small runs the agent in small-model mode (one call per turn, schema
+	// hints on wrong calls). The suite's own system prompt is kept.
+	Small bool
+}
+
 // RunTask runs one task with a fresh agent, registry and temporary workdir.
-func RunTask(ctx context.Context, s *Suite, task Task, p providers.Provider, model string, run int) Result {
+func RunTask(ctx context.Context, s *Suite, task Task, p providers.Provider, model string, run int, opts ...Options) Result {
 	res := Result{Suite: s.Name, Task: task.ID, Run: run, Model: model, Calls: []Call{}}
 	dir, err := os.MkdirTemp("", "takumi-eval-*")
 	if err != nil {
@@ -88,6 +95,9 @@ func RunTask(ctx context.Context, s *Suite, task Task, p providers.Provider, mod
 	// own tool_search, which is never sent to the model), so no policy is
 	// needed: nothing here can touch files, a shell or the network.
 	agent.SetPolicy(nil, nil)
+	if len(opts) > 0 && opts[0].Small {
+		agent.SetSmall() // before ExposeOnly, which then sets the suite's tools
+	}
 	agent.ExposeOnly(names...)
 	agent.SetSampling(s.Temperature, s.Seed)
 	if s.MaxTokens > 0 {
