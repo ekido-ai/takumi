@@ -6,8 +6,7 @@ import (
 	"sync"
 )
 
-// MutationQueue serializes file mutations (ported from Pi's
-// core/tools/file-mutation-queue.ts). Parallel tool calls can otherwise
+// MutationQueue serializes file mutations. Parallel tool calls can otherwise
 // race: two edits to the same file interleaving reads and writes loses
 // one of them. Mutations to the SAME path run in order; different paths
 // stay parallel.

@@ -207,7 +207,7 @@ func preview(s *Session) string {
 }
 
 // Branch duplicates the session under a new id, linked to the source via
-// ParentID (Pi's parentId tree pattern).
+// ParentID.
 func Branch(s *Session) *Session {
 	msgs := make([]providers.Message, len(s.Messages))
 	copy(msgs, s.Messages)

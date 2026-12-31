@@ -13,7 +13,7 @@ import (
 
 // ProviderConfig is one model backend entry.
 type ProviderConfig struct {
-	Name    string `yaml:"name"`     // anthropic | openai | openrouter | deepseek | ollama | google
+	Name    string `yaml:"name"`     // local | ollama | anthropic | openai | openrouter | deepseek
 	APIKey  string `yaml:"api_key"`  // or ${ENV_VAR}
 	BaseURL string `yaml:"base_url"` // optional override
 	Model   string `yaml:"model"`    // default model for this provider
@@ -65,13 +65,14 @@ func Dir() (string, error) {
 // defaultConfig is used when no config file exists yet.
 func defaultConfig() *Config {
 	return &Config{
-		DefaultProvider: "anthropic",
+		DefaultProvider: "local",
 		Providers: []ProviderConfig{
+			{Name: "local", BaseURL: "http://127.0.0.1:8080/v1"},
+			{Name: "ollama", BaseURL: "http://localhost:11434/v1"},
 			{Name: "anthropic", APIKey: "${ANTHROPIC_API_KEY}"},
 			{Name: "openai", APIKey: "${OPENAI_API_KEY}"},
 			{Name: "openrouter", APIKey: "${OPENROUTER_API_KEY}"},
 			{Name: "deepseek", APIKey: "${DEEPSEEK_API_KEY}"},
-			{Name: "ollama", BaseURL: "http://localhost:11434/v1"},
 		},
 		Mode:     "auto",
 		MaxTurns: 25,

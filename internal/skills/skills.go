@@ -1,5 +1,4 @@
-// Package skills implements Takumi's skills system (ported from Pi's
-// core/skills.ts): markdown files with frontmatter that teach the agent
+// Package skills implements Takumi's skills system: markdown files with frontmatter that teach the agent
 // reusable workflows. Skills live in ~/.takumi/skills/<name>/SKILL.md
 // (user) or <workdir>/.takumi/skills/<name>/SKILL.md (project).
 package skills
@@ -95,7 +94,7 @@ func Load(userDir, projectDir string) []*Skill {
 	return out
 }
 
-// FormatForPrompt renders skills for the system prompt (Pi's formatSkillsForPrompt).
+// FormatForPrompt renders skills for the system prompt.
 func FormatForPrompt(skills []*Skill) string {
 	if len(skills) == 0 {
 		return ""

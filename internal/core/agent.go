@@ -84,13 +84,13 @@ type Agent struct {
 	maxTurns  int
 	maxTokens int
 	// maxToolCalls caps total tool calls per Run (0 = unlimited).
-	// Per-dimension budgets (ported from Antigravity): turns, tools, and
+	// Per-dimension budgets: turns, tools, and
 	// tokens each get their own limit and stop reason.
 	maxToolCalls int
 	toolCalls    int
 	// discovered tracks tools found via tool_search. Only bootstrap tools
-	// + discovered tools are sent to the provider (Antigravity's on-demand
-	// tool discovery: saves context by not shipping every schema upfront).
+	// + discovered tools are sent to the provider (on-demand tool
+	// discovery saves context by not shipping every schema upfront).
 	discovered map[string]bool
 	// exposeOnly, when set, is exactly the set of tools sent to the
 	// provider (evals: the suite's tools, never tool_search).
@@ -98,7 +98,7 @@ type Agent struct {
 	// temperature and seed are sent with every request when set (evals).
 	temperature *float64
 	seed        *int
-	// gate is Codex's RwLock parallel scheduler: concurrency-safe tools
+	// gate is the parallel scheduler: concurrency-safe tools
 	// take RLock (run in parallel), mutating tools take Lock (serialize).
 	gate sync.RWMutex
 	// approveMu serializes interactive approval prompts so parallel tools
@@ -108,8 +108,7 @@ type Agent struct {
 
 // dynamicSystem builds the per-session dynamic system suffix: working
 // directory, OS, and date. This goes after the cache breakpoint —
-// it varies per session and is not prompt-cached. (Ported from Claude
-// Code's __SYSTEM_PROMPT_DYNAMIC_BOUNDARY__ split.)
+// it varies per session and is not prompt-cached.
 func (a *Agent) dynamicSystem() string {
 	var sb strings.Builder
 	if a.tctx != nil && a.tctx.Workdir != "" {
@@ -165,7 +164,7 @@ func (a *Agent) SetSkills(s []*skills.Skill) {
 }
 
 // Steer queues a user message to be injected at the next turn boundary
-// (Pi's getSteeringMessages). Non-blocking; drops when full.
+// Non-blocking; drops when full.
 func (a *Agent) Steer(msg string) {
 	select {
 	case a.steerCh <- msg:
@@ -223,7 +222,7 @@ func (a *Agent) SetSystemExtra(extra string) {
 
 // bootstrapTools are always in the prompt: discovery + read-only tools.
 // Everything else (write, edit, bash, MCP tools) is discovered on demand
-// via tool_search (ported from Antigravity).
+// via tool_search.
 var bootstrapTools = map[string]bool{
 	"tool_search": true,
 	"read":        true,
@@ -277,13 +276,12 @@ func (a *Agent) Discover(names ...string) {
 
 // retryBackoff is the base backoff schedule for transient provider failures.
 // Actual delay honors the server's retry-after hint (capped) and adds jitter.
-// (Ported from Claude Code's bundled SDK: retries on 408/409/429/5xx,
-// honors retry-after-ms/retry-after, exponential backoff capped at 8s with jitter.)
+// Retries on 408/409/429/5xx, honors retry-after-ms/retry-after, exponential
+// backoff capped at 8s with jitter.
 var retryBackoff = []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second}
 
 // maxRetryAfter caps a server-provided retry-after hint so a hostile or
-// buggy value can't stall a session (ported from opencode's 15-min cap;
-// we use 60s as a tighter bound for interactive use).
+// buggy value can't stall a session (60s, a tight bound for interactive use).
 const maxRetryAfter = 60 * time.Second
 
 // retryDelay computes the delay before attempt n, honoring a server hint.
@@ -310,12 +308,11 @@ func retryDelay(n int, hint time.Duration) time.Duration {
 // the turn budget is exhausted, or ctx is cancelled. Events stream to
 // onEvent; the returned messages are the full updated history.
 //
-// Retry behavior (ported from opencode's Retry/Continue split): a transient
+// Retry behavior: a transient
 // provider failure retries the same request with backoff. Because the
 // assistant message is only appended after a turn completes, the transcript
 // stays clean across retries — there is no half-turn to repair, so the
-// Retry path alone suffices (opencode needs Continue only because it
-// publishes message IDs incrementally).
+// Retry path alone suffices.
 func (a *Agent) Run(ctx context.Context, messages []providers.Message, onEvent func(Event)) ([]providers.Message, error) {
 	emit := func(e Event) bool {
 		if onEvent == nil {
@@ -512,11 +509,10 @@ func (a *Agent) fireHook(ctx context.Context, name hooks.Name, tc providers.Tool
 }
 
 // execToolsParallel dispatches tool calls concurrently behind the RwLock
-// gate (ported from Codex's parallel.rs: one Arc<RwLock<()>> is the entire
-// scheduler — parallel-safe tools take .read(), unsafe tools take .write()).
-// Results are collected in call order (like Codex's FuturesOrdered). A
-// decline cancels the rest: one "no" aborts the whole batch (opencode's
-// batch-reject pattern), and no further tool messages are appended.
+// gate (one RWMutex is the entire scheduler: parallel-safe tools take the
+// read lock, unsafe tools the write lock).
+// Results are collected in call order. A
+// decline cancels the rest: one "no" aborts the whole batch, and no further tool messages are appended.
 func (a *Agent) execToolsParallel(ctx context.Context, calls []providers.ToolCall, emit func(Event) bool) ([]providers.Message, bool) {
 	type result struct {
 		output   string
@@ -559,7 +555,7 @@ func (a *Agent) execToolsParallel(ctx context.Context, calls []providers.ToolCal
 				safeEmit(Event{Type: EventToolResult, ToolName: tc.Name, Output: results[i].output})
 				return
 			}
-			// Codex's gate.
+			// The parallel gate.
 			if t.IsConcurrencySafe() {
 				a.gate.RLock()
 				defer a.gate.RUnlock()
@@ -618,11 +614,9 @@ func (a *Agent) execToolsParallel(ctx context.Context, calls []providers.ToolCal
 //   - Deny (policy hard-deny: catastrophic rm target, plan-mode violation,
 //     unknown tool) is MODEL-VISIBLE with anti-circumvention coaching, so
 //     the model understands why and adapts instead of retrying variants.
-//     (Ported from Claude Code's denial UX.)
 //   - Prompt declines (user said no / headless) return a typed
 //     *policy.DeclinedError that tunnels silently — the turn aborts cleanly
 //     and the model never sees a "denied" string it could argue with.
-//     (Ported from opencode's Effect.die(DeclinedError) pattern.)
 //
 // Prompt outcomes are recorded for prompt-fatigue protection.
 func (a *Agent) execTool(ctx context.Context, tc providers.ToolCall) (string, error) {
@@ -659,8 +653,8 @@ func (a *Agent) execTool(ctx context.Context, tc providers.ToolCall) (string, er
 }
 
 // denialMessage builds the model-visible refusal for a policy hard-deny.
-// Dangerous-command denials carry anti-circumvention coaching (ported from
-// Claude Code): the model is told the command was NOT run and must not
+// Dangerous-command denials carry anti-circumvention coaching: the model
+// is told the command was NOT run and must not
 // work around the check via other tools or shell tricks.
 func denialMessage(tc providers.ToolCall) string {
 	if tc.Name == "bash" {

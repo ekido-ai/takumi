@@ -10,7 +10,7 @@ import (
 )
 
 // mcpTool adapts one MCP server tool to Takumi's Tool interface.
-// Names follow Claude Code's convention: mcp__<server>__<tool>.
+// Names follow the common convention: mcp__<server>__<tool>.
 type mcpTool struct {
 	client *Client
 	def    Tool

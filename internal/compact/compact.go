@@ -1,5 +1,4 @@
-// Package compact implements Takumi's context compaction algorithm
-// (ported from Pi's packages/coding-agent/src/core/compaction/):
+// Package compact implements Takumi's context compaction algorithm:
 // when context fills up, summarize only the OLD messages and keep the
 // recent ones verbatim, cutting at a clean turn boundary.
 package compact
@@ -9,10 +8,10 @@ import (
 )
 
 const (
-	// DefaultReserveTokens mirrors Pi's compaction reserve: start compacting
+	// DefaultReserveTokens is the compaction reserve: start compacting
 	// when estimated tokens exceed contextWindow - reserve.
 	DefaultReserveTokens = 16000
-	// DefaultKeepRecentTokens mirrors Pi's keepRecentTokens: how much of the
+	// DefaultKeepRecentTokens is how much of the
 	// tail to keep verbatim after the cut point.
 	DefaultKeepRecentTokens = 20000
 	// charsPerToken is the rough estimation ratio (Pi uses a similar heuristic).

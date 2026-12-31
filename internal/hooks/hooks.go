@@ -1,4 +1,4 @@
-// Package hooks implements Takumi's hook system (ported from Claude Code):
+// Package hooks implements Takumi's hook system:
 // user-configured shell commands that fire at lifecycle points — before/after
 // tool use, on permission requests, etc. Hooks receive JSON on stdin and
 // return JSON on stdout; a non-zero exit or {"decision":"block"} blocks the

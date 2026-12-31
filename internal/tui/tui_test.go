@@ -310,16 +310,16 @@ func TestModeCommands(t *testing.T) {
 		t.Error("/copy with no history should say so")
 	}
 
-	// claude-only commands answer honestly
+	// commands Takumi does not have are unknown, not placeholders
 	m.handleCommand("/upgrade")
 	found = false
 	for _, l := range m.lines {
-		if strings.Contains(l, "Claude Code-specific") {
+		if strings.Contains(l, "unknown command: /upgrade") {
 			found = true
 		}
 	}
 	if !found {
-		t.Error("/upgrade should be honest about no equivalent")
+		t.Error("/upgrade should be an unknown command")
 	}
 
 	// /login with no args shows usage (it's real now, not a stub)
